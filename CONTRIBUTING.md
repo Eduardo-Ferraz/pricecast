@@ -1,0 +1,16 @@
+# Contributing to PriceCast
+
+A good first task is to find a public monthly price series for one staple. Open an [issue](https://github.com/Tokens4Humanity/pricecast/issues) with the city, currency, product, unit, publication dates and source link. Leave out personal receipts and payment details.
+
+For a forecast, include the original prices, cutoff date, target period, model version and commands needed to repeat it. Use only inputs released by the cutoff. Record any revisions separately. Compare against unchanged prices and the same month last year. Report errors, missed jumps and false alarms, including results that went against your hypothesis.
+
+## Open a pull request
+
+Read the [Tokens4Humanity guidelines](https://github.com/Tokens4Humanity/.github/blob/main/CONTRIBUTING.md). Fork this repository, create a branch from `main`, commit one focused change and open a pull request to `main`. Use a short descriptive title. Write original prose in English, cite sources and check redistribution rights before uploading data.
+
+* **Summary of changes** — Explain the change and link the issue or discussion, if any.
+* **Scope of work** — Identify affected files and the primary AI model and version, if used. Explain what you checked yourself. Keep credentials private.
+* **Verifications and paths** — List commands, paths and observed results. Include an image of any visual work and desktop and mobile screenshots for UI changes. For new public pages, verify canonical URLs in the project's sitemap.
+* **Findings** — Explain uncertainty and what failed. If you ruled out several approaches, link a short [experiment record](https://github.com/Tokens4Humanity/.github/blob/main/llm-thought-process.md) with the evidence.
+
+Public credit on the [community homepage](https://tokens4humanity.com/#contributors) is the default. To opt out, add `- [x] Keep me off the Tokens4Humanity homepage.` on its own line in the pull request description.
