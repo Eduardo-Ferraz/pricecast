@@ -2,7 +2,7 @@
 
 A good first task is to find a public monthly price series for one staple. Open an [issue](https://github.com/Tokens4Humanity/pricecast/issues) with the city, currency, product, unit, publication dates and source link. Leave out personal receipts and payment details.
 
-For a forecast, include the original prices, cutoff date, target period, model version and commands needed to repeat it. Use only inputs released by the cutoff. Record any revisions separately. Compare against unchanged prices and the same month last year. Report errors, missed jumps and false alarms, including results that went against your hypothesis.
+For a forecast, include the original prices, cutoff date, target period, model version and commands needed to repeat it. Use only inputs released by the cutoff. Record any revisions separately. Compare against unchanged prices and the same month last year. Report errors, missed jumps and false alarms, including results that went against your hypothesis. You can [score a forecast with one command](docs/score-forecasts.md).
 
 ## Open a pull request
 
