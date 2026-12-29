@@ -31,10 +31,19 @@ A little, on average, and not for every food. These are past forecasts three mon
 | Soybean oil | 4.82% | 4.82% | 5.04% | 4.78% |
 | Long-life milk | 11.21% | 8.60% | 7.68% | 6.91% |
 | Average of the products | 7.49% | 7.81% | 5.72% | 6.41% |
+| Average of the forecasts | 7.49% | 7.81% | 5.51% | 5.92% |
 
-Vitória has 66 forecasts and the other capitals have 1,417. Black beans have prices in only five capitals.
+Vitória has 66 forecasts and the other capitals have 1,417. Black beans have prices in only five capitals, so they are 44 of those 1,417 and still a sixth of the average of the products. The last row gives each forecast the same weight.
+
+The price of the same month last year is a much worse guess. It exists only for September to November 2026. In those months, over all forecasts:
+
+| | Forecasts | This rule | Unchanged | Same month last year |
+| --- | --- | --- | --- | --- |
+| Vitória | 18 | 8.00% | 7.97% | 16.52% |
+| Other capitals | 384 | 5.52% | 5.63% | 12.28% |
 
 - **The rule was picked by its results in the other 26 capitals.** It was one of 14 simple variants compared there: unchanged price, the city's own change, the common change, a pull toward the median price, and mixes of them. A common change multiplied by 1.5 did as well as this one, and the simpler version was kept. The Vitória results were printed in the same run, so this was not a blind test. The forecast on record below is.
+- **The test uses revised prices.** Prices from December 2025 on all come from the file of 27 December 2026. A forecast made at the time would have used the prices published then, and Conab may have changed some of them since.
 - **The gain in Vitória is too small to count on.** Each product has 11 forecasts that overlap, so there are far fewer than 66 independent results.
 - **It is worse for milk.** Milk rose and fell again within a few months, and the rule kept following the last move.
 - **It does not see price jumps coming.** In Vitória, 15 of the 66 forecasts were followed by a rise of at least 10%. The rule warned about none of them.

@@ -61,6 +61,27 @@ class ForecastCapitals(unittest.TestCase):
         # Only February has a change to use. It forecasts 25 for March, and the price was 20.
         self.assertEqual((count, rule, same), (1, 25, 0))
 
+    def test_last_year_is_compared_only_where_it_exists(self):
+        states = {uf: {} for uf in ("ES", "SP", "RJ", "MG")}
+        for number in range(14):
+            for months in states.values():
+                months[tool.shift("2025-09", number)] = 10
+        states["ES"]["2025-10"], states["ES"]["2026-10"] = 5, 8
+        result = tool.backtest({"1": states}, 1, lambda uf: uf == "ES", last_year=True)
+        # Only September and October 2026 have a price one year earlier.
+        count, rule, same, year = result["1"]
+        self.assertEqual((count, rule, same, year), (2, 12.5, 12.5, 18.75))
+        self.assertIn("| Average of the forecasts | 2 |", tool.table(result, {"1": "RICE"}))
+
+    def test_a_redirected_output_is_utf8(self):
+        out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        copies = [("2026-03-05", [{**row, "product": "MOÍDO"} for row in JANUARY + FEBRUARY])]
+        with mock.patch.object(tool.conab_prices, "load", return_value=copies):
+            with contextlib.redirect_stdout(out):
+                tool.main(["ES", "1"])
+        out.flush()
+        self.assertIn("MOÍDO".encode(), out.buffer.getvalue())
+
     def test_the_output_can_be_scored(self):
         lines = self.run_main([("2026-03-05", JANUARY + FEBRUARY)], "es", "1")
         self.assertEqual(lines[0], "made,month,product,price,warning")

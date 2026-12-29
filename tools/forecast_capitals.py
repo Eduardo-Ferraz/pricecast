@@ -64,34 +64,48 @@ def forecast(states, uf, month):
     return None if price is None or change is None else (price, price * change)
 
 
-def backtest(prices, ahead, chosen):
-    """Average percentage miss per product: the rule, then an unchanged price."""
+def backtest(prices, ahead, chosen, last_year=False):
+    """Average percentage miss per product: the rule, then an unchanged price.
+
+    With last_year, add the price of the same month one year earlier and keep only
+    the forecasts that have one, so that all three answer the same questions.
+    """
     result = {}
     for product, states in prices.items():
-        rule, same = [], []
+        misses = []
         for uf, months in states.items():
             if not chosen(uf):
                 continue
             for month in sorted(months):
                 actual = months.get(shift(month, ahead))
                 made = forecast(states, uf, month)
-                if actual and made:
-                    same.append(abs(made[0] - actual) / actual * 100)
-                    rule.append(abs(made[1] - actual) / actual * 100)
-        if rule:
-            result[product] = (len(rule), mean(rule), mean(same))
+                if not actual or not made:
+                    continue
+                guesses = [made[1], made[0]]
+                if last_year:
+                    guesses.append(months.get(shift(month, ahead - 12)))
+                if None not in guesses:
+                    misses.append([abs(guess - actual) / actual * 100 for guess in guesses])
+        if misses:
+            result[product] = (len(misses), *(mean(column) for column in zip(*misses)))
     return result
 
 
 def table(result, names):
-    lines = ["| Product | Forecasts | This rule | Unchanged price |", "| --- | --- | --- | --- |"]
-    for product, (count, rule, same) in result.items():
-        lines.append(f"| {names[product]} | {count} | {rule:.2f}% | {same:.2f}% |")
-    if result:
-        count = sum(row[0] for row in result.values())
-        rule, same = (mean(row[i] for row in result.values()) for i in (1, 2))
-        lines.append(f"| Average of the products | {count} | {rule:.2f}% | {same:.2f}% |")
-    return "\n".join(lines)
+    if not result:
+        return "No past forecast can be checked."
+    size = len(next(iter(result.values())))
+    title = ["Product", "Forecasts", "This rule", "Unchanged price", "Same month last year"][: size + 1]
+    lines = [title, ["---"] * len(title)]
+    for product, (count, *misses) in result.items():
+        lines.append([names[product], str(count), *(f"{miss:.2f}%" for miss in misses)])
+    counts, *columns = zip(*result.values())
+    total = sum(counts)
+    evenly = [mean(column) for column in columns]
+    weighted = [sum(n * miss for n, miss in zip(counts, column)) / total for column in columns]
+    for name, misses in (("products", evenly), ("forecasts", weighted)):
+        lines.append([f"Average of the {name}", str(total), *(f"{miss:.2f}%" for miss in misses)])
+    return "\n".join(f"| {' | '.join(line)} |" for line in lines)
 
 
 def main(argv=None):
@@ -105,6 +119,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.ahead < 1:
         raise ValueError("--ahead must be at least 1")
+    if hasattr(sys.stdout, "reconfigure"):
+        # The scorer reads UTF-8. A redirected output can have another encoding on Windows.
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     products = args.products or PRODUCTS
     prices, names = tables(conab_prices.load(args.copies), products)
     missing = [p for p in products if args.uf not in prices[p]]
@@ -117,10 +134,13 @@ def main(argv=None):
         products = [p for p in products if p not in missing]
         prices = {p: prices[p] for p in products}
     if args.test:
-        print(f"{args.uf}, {args.ahead} months ahead\n")
-        print(table(backtest(prices, args.ahead, lambda uf: uf == args.uf), names))
-        print(f"\nOther capitals, {args.ahead} months ahead\n")
-        print(table(backtest(prices, args.ahead, lambda uf: uf != args.uf), names))
+        for last_year in (False, True):
+            if last_year:
+                print("\nOnly the months that also have a price one year earlier\n")
+            print(f"{args.uf}, {args.ahead} months ahead\n")
+            print(table(backtest(prices, args.ahead, lambda uf: uf == args.uf, last_year), names))
+            print(f"\nOther capitals, {args.ahead} months ahead\n")
+            print(table(backtest(prices, args.ahead, lambda uf: uf != args.uf, last_year), names))
         return
     latest = max(month for p in products for month in prices[p][args.uf])
     writer = csv.writer(sys.stdout, lineterminator="\n")
