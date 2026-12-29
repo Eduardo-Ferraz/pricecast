@@ -31,6 +31,6 @@ The next test is on record below, made on 2026-12-27 from public data through No
 3. **Compare three guesses.** Score your forecast against today's price and the price in the same month last year. Report the error for each food and the whole basket.
 4. **Count misses and false alarms.** If you predict a jump, define the threshold in advance. Publish every outcome.
 
-A second question comes from [@victorrennan1](https://github.com/orgs/Tokens4Humanity/discussions/7#discussioncomment-20823804). When less food goes to waste on its way to the store, how much of the saving reaches the shopper?
+A second question comes from [@victorrennan1](https://github.com/orgs/Tokens4Humanity/discussions/7#discussioncomment-20823804). When less food goes to waste on its way to the store, how much of the saving reaches the shopper? A first measurement in 11 Brazilian cities looks at the last step: [does a cheaper tomato at the wholesale market reach the shopper?](docs/pass-through.md)
 
 [Read the contribution guide](CONTRIBUTING.md) · [Join the cost of living discussion](https://github.com/orgs/Tokens4Humanity/discussions/7) · [Contributors](CONTRIBUTORS.md) · [Apache 2.0 license](LICENSE)
