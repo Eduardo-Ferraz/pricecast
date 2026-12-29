@@ -87,6 +87,12 @@ python tools/dieese_forecast.py fetch vitoria --data-dir prices/dieese-v2
 python tools/dieese_forecast.py forecast prices/dieese-v2/vitoria.html --data-dir prices/dieese-v2 --made 2026-12-29 --out forecasts/brazil-2027-02/vitoria.csv
 ```
 
+To repeat the past forecasts of one downloaded city, run the backtest. It takes under a minute on a 10-core laptop. The [São Paulo page](sao-paulo-v2.md) shows an example.
+
+```sh
+python tools/dieese_forecast.py backtest prices/dieese-v2/vitoria.html
+```
+
 When official prices for `2027-02` are released, score any capital with [`tools/score_forecasts.py`](../tools/score_forecasts.py) (see [the scoring guide](score-forecasts.md)):
 
 ```sh

@@ -6,7 +6,7 @@ and Banco Central USD/BRL exchange rates.
 
 Core parsing, exact decimal jump scoring, causal rolling z-scores and CSV export use
 only the Python standard library so offline tests run without extra packages.
-The `backtest`, `forecast` and `check-leaks` subcommands require `requirements-v2.txt`.
+The `backtest` and `forecast` subcommands require `requirements-v2.txt`.
 See `docs/brazil-capitals-v2.md` for sources, methodology, results and limits.
 """
 
@@ -18,6 +18,7 @@ from http.cookiejar import CookieJar
 import json
 import math
 from pathlib import Path
+import random
 import re
 import statistics
 import subprocess
@@ -183,6 +184,49 @@ def write_score_csv(path, rows):
         writer.writeheader()
         for row in rows:
             writer.writerow({k: row[k] for k in fields})
+
+
+def summarize_backtest(rows, label):
+    """Compare methods on the same observations, keeping the full sample visible."""
+    def format_row(sample, name, include_year):
+        def miss(key):
+            return statistics.fmean(abs(r[key] / r["actual"] - 1) for r in sample) * 100
+
+        year = f"{miss('year_ago'):.2f}%" if include_year else "n/a"
+        return f"| {name} | {len(sample)} | {miss('forecast'):.2f}% | {miss('today'):.2f}% | {year} |"
+
+    matched = [r for r in rows if r["year_ago"] is not None]
+    result = format_row(rows, label, len(matched) == len(rows))
+    if 0 < len(matched) < len(rows):
+        result += "\n" + format_row(matched, f"{label}, with last year's price", True)
+    return result
+
+
+def summarize_warnings(rows, threshold):
+    """Count warnings, right warnings and jumps for one probability threshold."""
+    warned = [r for r in rows if r["prob"] >= threshold]
+    return len(warned), sum(r["jump"] for r in warned), sum(r["jump"] for r in rows)
+
+
+def bootstrap_gain(rows, draws=5000, block=6, seed=0):
+    """90% interval for the gain over today's price, in points, resampling blocks of months."""
+    months = {}
+    for r in rows:
+        gain = abs(r["today"] / r["actual"] - 1) - abs(r["forecast"] / r["actual"] - 1)
+        months.setdefault(r["target"], []).append(gain * 100)
+    series = [months[m] for m in sorted(months)]
+    n = len(series)
+    block = min(block, n)
+    rng = random.Random(seed)
+    means = []
+    for _ in range(draws):
+        sample = []
+        while len(sample) < n:
+            start = rng.randrange(n - block + 1)
+            sample += series[start : start + block]
+        means.append(statistics.fmean(g for month in sample[:n] for g in month))
+    means.sort()
+    return means[int(0.05 * draws)], means[int(0.95 * draws)]
 
 
 def list_dieese_capitals(only_pre2005=True):
@@ -415,9 +459,8 @@ def _run_point_month(i, shelf_feat, F, extra_pf, Y, ml):
     return rows
 
 
-def forecast_city_v2(city_html, data_dir, made_date="2026-12-29", out_csv=None, n_jobs=-1):
-    """Run frozen v2 end-to-end on one DIEESE HTML file and emit the next-3-months forecast."""
-    ml = _require_ml()
+def _prepare_city(city_html, data_dir, ml, n_jobs=-1):
+    """Build features and the causal point forecasts from 2009 on for one DIEESE HTML file."""
     np, pd = ml["np"], ml["pd"]
     parsed = parse_dieese_html(Path(city_html).read_text(encoding="utf-8", errors="replace"))
     if not parsed:
@@ -467,6 +510,109 @@ def forecast_city_v2(city_html, data_dir, made_date="2026-12-29", out_csv=None, 
     hist["actual"] = [shelf_raw.at[t, f] for t, f in zip(hist["target"], hist["food"])]
     hist["today's price"] = [shelf_raw.at[m, f] for m, f in zip(hist["made"], hist["food"])]
 
+    # Features of the probabilistic jump layer
+    parts = []
+    for food in MAIN:
+        df = F[food].copy()
+        df["own_vol12"] = np.log(shelf_feat[food]).diff().rolling(12).std()
+        df["farm_vol12"] = np.log(farm[food]).diff().rolling(12).std()
+        df["food"] = food
+        df["made"] = df.index
+        parts.append(df.reset_index(drop=True))
+    feat = pd.concat(parts, ignore_index=True)
+
+    tr = hist.merge(feat, on=["food", "made"], how="left")
+    tr["y_ret"] = np.log(tr["actual"] / tr["today's price"])
+    tr = tr.dropna(subset=PROB_COLS + ["y_ret"])
+    tr["jump"] = [int(exact_jump(a, t)) for a, t in zip(tr["actual"], tr["today's price"])]
+    return shelf_raw, shelf_feat, F, extra_pf, Y, feat, tr
+
+
+def _jump_probabilities(tr, te, ml):
+    """Fit the 50/50 LogisticRegression + QuantileRegressor layer on `tr` and apply it to `te`."""
+    np = ml["np"]
+    X_tr, y_bin, y_ret = tr[PROB_COLS].values, tr["jump"].values, tr["y_ret"].values
+    X_te = te[PROB_COLS].values
+    mu, sd = X_tr.mean(0), np.maximum(X_tr.std(0), 1e-12)
+    Z_tr, Z_te = (X_tr - mu) / sd, (X_te - mu) / sd
+
+    p_lr = ml["LogisticRegression"](C=0.5, max_iter=500).fit(Z_tr, y_bin).predict_proba(Z_te)[:, 1]
+    q_preds = {
+        q: ml["QuantileRegressor"](quantile=q, alpha=0.01, solver="highs").fit(Z_tr, y_ret).predict(Z_te)
+        for q in (0.10, 0.50, 0.80, 0.90)
+    }
+    sigma = np.maximum((q_preds[0.80] - q_preds[0.50]) / 0.84162123, 0.015)
+    p_q = 1.0 - ml["norm"].cdf((JUMP_LOG - q_preds[0.50]) / sigma)
+    return 0.5 * (p_lr + p_q), q_preds
+
+
+def backtest_city_v2(city_html, data_dir, first="2015-01", first_prob="2017-01", n_jobs=-1):
+    """Repeat past v2 forecasts for one city. Each month is trained only on earlier outcomes.
+
+    Months are target months. Upstream series are as published today, so later revisions
+    to them are not undone. `prob` is None before `first_prob`.
+    """
+    ml = _require_ml()
+    pd = ml["pd"]
+    shelf_raw, *_, tr = _prepare_city(city_html, data_dir, ml, n_jobs)
+    rows = []
+    for made, te in tr[tr["target"] >= pd.Period(first, "M")].groupby("made"):
+        probs, quantiles = [None] * len(te), None
+        if te["target"].iloc[0] >= pd.Period(first_prob, "M"):
+            probs, quantiles = _jump_probabilities(tr[tr["target"] <= made], te, ml)
+        for k, (_, row) in enumerate(te.iterrows()):
+            food, today, target = row["food"], float(row["today's price"]), row["target"]
+            year_ago = shelf_raw[food].get(target - 12)
+            rows.append(
+                {
+                    "made": str(made),
+                    "target": str(target),
+                    "product": ENGLISH[food],
+                    "today": today,
+                    "year_ago": float(year_ago) if pd.notna(year_ago) else None,
+                    "forecast": float(row["forecast"]),
+                    "actual": float(row["actual"]),
+                    "jump": int(row["jump"]),
+                    "prob": None if quantiles is None else float(probs[k]),
+                    "q10": None if quantiles is None else today * math.exp(float(quantiles[0.10][k])),
+                    "q90": None if quantiles is None else today * math.exp(float(quantiles[0.90][k])),
+                }
+            )
+    return rows
+
+
+def backtest_report(rows):
+    """Format `backtest_city_v2` rows as Markdown tables."""
+    out = ["| Average miss | Forecasts | v2 | Today's price | Same month last year |", "| --- | ---: | ---: | ---: | ---: |"]
+    last_year = sorted({r["target"] for r in rows})[-12:]
+    recent = [r for r in rows if r["target"] in last_year]
+    out.append(summarize_backtest(rows, f"All ({rows[0]['target']} to {last_year[-1]})"))
+    out.append(summarize_backtest(recent, f"Latest year ({last_year[0]} to {last_year[-1]})"))
+    for food in ENGLISH.values():
+        out.append(summarize_backtest([r for r in rows if r["product"] == food], food))
+        out.append(summarize_backtest([r for r in recent if r["product"] == food], f"{food}, latest year"))
+    out.append("")
+    for label, part in (("All", rows), ("Latest year", recent)):
+        low, high = bootstrap_gain(part)
+        out.append(f"{label}: gain over today's price, 90% interval {low:+.2f} to {high:+.2f} points.")
+    scored = [r for r in rows if r["prob"] is not None]
+    inside = statistics.fmean(r["q10"] <= r["actual"] <= r["q90"] for r in scored) * 100
+    out.append(f"80% interval covered {inside:.1f}% of {len(scored)} prices.")
+    out += ["", "| Warning rule | Period | Warnings | Right | Jumps in period |", "| --- | --- | ---: | ---: | ---: |"]
+    for threshold in (WATCH_THRESHOLD, WARN_THRESHOLD):
+        for label, part in (("All", scored), ("Latest year", [r for r in recent if r["prob"] is not None])):
+            warned, right, jumps = summarize_warnings(part, threshold)
+            out.append(f"| P >= {threshold:.0%} | {label} | {warned} | {right} | {jumps} |")
+    return "\n".join(out)
+
+
+def forecast_city_v2(city_html, data_dir, made_date="2026-12-29", out_csv=None, n_jobs=-1):
+    """Run frozen v2 end-to-end on one DIEESE HTML file and emit the next-3-months forecast."""
+    ml = _require_ml()
+    np, pd = ml["np"], ml["pd"]
+    shelf_raw, shelf_feat, F, extra_pf, Y, feat, tr = _prepare_city(city_html, data_dir, ml, n_jobs)
+    full = shelf_raw.index
+
     # Prospective t+3 forecast from last month of data
     ext = pd.period_range(full[0], full[-1] + H, freq="M")
     ahead = pd.DataFrame(
@@ -482,36 +628,8 @@ def forecast_city_v2(city_html, data_dir, made_date="2026-12-29", out_csv=None, 
     ahead["actual"] = float("nan")
     ahead["today's price"] = [shelf_raw.at[m, f] for m, f in zip(ahead["made"], ahead["food"])]
 
-    # Probabilistic jump layer (50/50 LogisticRegression + QuantileRegressor)
-    parts = []
-    for food in MAIN:
-        df = F[food].copy()
-        df["own_vol12"] = np.log(shelf_feat[food]).diff().rolling(12).std()
-        df["farm_vol12"] = np.log(farm[food]).diff().rolling(12).std()
-        df["food"] = food
-        df["made"] = df.index
-        parts.append(df.reset_index(drop=True))
-    feat = pd.concat(parts, ignore_index=True)
-
-    tr = hist[["made", "target", "food", "actual", "today's price", "pred_ret", "pred_std"]].merge(feat, on=["food", "made"], how="left")
-    tr["y_ret"] = np.log(tr["actual"] / tr["today's price"])
-    tr = tr.dropna(subset=PROB_COLS + ["y_ret"])
-    tr["jump"] = [int(exact_jump(a, t)) for a, t in zip(tr["actual"], tr["today's price"])]
-
     te = ahead[["made", "target", "food", "today's price", "forecast", "pred_ret", "pred_std"]].merge(feat, on=["food", "made"], how="left")
-    X_tr, y_bin, y_ret = tr[PROB_COLS].values, tr["jump"].values, tr["y_ret"].values
-    X_te = te[PROB_COLS].values
-    mu, sd = X_tr.mean(0), np.maximum(X_tr.std(0), 1e-12)
-    Z_tr, Z_te = (X_tr - mu) / sd, (X_te - mu) / sd
-
-    p_lr = ml["LogisticRegression"](C=0.5, max_iter=500).fit(Z_tr, y_bin).predict_proba(Z_te)[:, 1]
-    q_preds = {
-        q: ml["QuantileRegressor"](quantile=q, alpha=0.01, solver="highs").fit(Z_tr, y_ret).predict(Z_te)
-        for q in (0.10, 0.50, 0.80, 0.90)
-    }
-    sigma = np.maximum((q_preds[0.80] - q_preds[0.50]) / 0.84162123, 0.015)
-    p_q = 1.0 - ml["norm"].cdf((JUMP_LOG - q_preds[0.50]) / sigma)
-    p_v2 = 0.5 * (p_lr + p_q)
+    p_v2, q_preds = _jump_probabilities(tr, te, ml)
 
     out_rows = []
     for idx_r, row in te.iterrows():
@@ -552,6 +670,11 @@ def main(argv=None):
     p_fc.add_argument("--made", default="2026-12-29", help="Date the forecast is recorded (YYYY-MM-DD)")
     p_fc.add_argument("--out", help="Optional output CSV readable by tools/score_forecasts.py")
 
+    p_bt = sub.add_parser("backtest", help="Repeat past v2 forecasts for one city and compare simple guesses")
+    p_bt.add_argument("city_html", help="Downloaded DIEESE HTML file")
+    p_bt.add_argument("--data-dir", default="prices/dieese-v2", help="Folder with Deral/BCB/World Bank files")
+    p_bt.add_argument("--out", help="Optional CSV with every past forecast (keep it in prices/, it holds source prices)")
+
     args = parser.parse_args(argv)
     if args.cmd == "capitals":
         cities, _ = list_dieese_capitals(only_pre2005=not args.all)
@@ -570,6 +693,16 @@ def main(argv=None):
         out_html = fetch_city_html(cid, prods, data_dir / f"{slugify(name)}.html")
         fetch_upstream(data_dir)
         print(f"Downloaded {name} -> {out_html} and upstream files in {data_dir}")
+        return 0
+
+    if args.cmd == "backtest":
+        rows = backtest_city_v2(args.city_html, args.data_dir)
+        print(backtest_report(rows))
+        if args.out:
+            with open(args.out, "w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(rows)
         return 0
 
     if args.cmd == "forecast":

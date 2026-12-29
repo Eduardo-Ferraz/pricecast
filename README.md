@@ -24,6 +24,8 @@ The next test is on record below, made on 2026-12-27 from public data through No
 | Sugar | kg | 3.85 | 4.08 | no | Pending (March 2027) |
 | Coffee | kg | 56.26 | 55.87 | no | Pending (March 2027) |
 
+The newer v2 model disagrees. It gives no warning for any of the five foods. [Compare both São Paulo forecasts and repeat the v2 test](docs/sao-paulo-v2.md).
+
 ## Try it in your city
 
 1. **Choose a basket.** List five staples, their quantities, currency, location and public price sources. Keep the product sizes and units consistent.
