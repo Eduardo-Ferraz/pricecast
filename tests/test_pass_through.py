@@ -68,11 +68,13 @@ class WholesaleChanges(unittest.TestCase):
         varieties = {"A": {1: [2000, 2000], 2: [2000, 20000], 3: [10, 10]}}
         self.assertEqual(tool.wholesale_changes(varieties, dropped), {})
         self.assertEqual(dropped["jumps of more than five times"], 1)
-        self.assertEqual(dropped["months with little trade"], 2)
+        self.assertEqual(dropped["months with little trade"], 1)
 
     def test_a_missing_month_gives_no_change(self):
         varieties = {"A": {1: [2000, 2000], 3: [2000, 4000]}}
-        self.assertEqual(tool.wholesale_changes(varieties, Counter()), {})
+        dropped = Counter()
+        self.assertEqual(tool.wholesale_changes(varieties, dropped), {})
+        self.assertFalse(dropped)
 
 
 class ShopPrices(unittest.TestCase):
@@ -85,9 +87,23 @@ class ShopPrices(unittest.TestCase):
         )
         self.assertAlmostEqual(math.exp(changes[tool.month_number("202504")]), 0.7386)
 
-    def test_carries_a_price_back_and_stops_at_a_gap(self):
-        levels = tool.shop_levels(11.0, 5, {5: math.log(1.1), 4: math.log(2), 2: 0.1}, 1)
-        self.assertEqual({m: round(p, 6) for m, p in levels.items()}, {5: 11, 4: 10, 3: 5})
+    def test_carries_a_price_both_ways_and_stops_at_a_gap(self):
+        changes = {6: math.log(2), 5: math.log(1.1), 4: math.log(2), 2: 0.1}
+        levels = tool.shop_levels({5: 11.0}, changes)
+        self.assertEqual({m: round(p, 6) for m, p in levels.items()}, {6: 22, 5: 11, 4: 10, 3: 5})
+
+    def test_uses_the_average_of_the_months_with_a_price(self):
+        """The index stays still, so prices of 4 and 6 mean a level of 5."""
+        levels = tool.shop_levels({2: 4.0, 3: 6.0}, {2: 0.0, 3: 0.0, 4: 0.0})
+        self.assertEqual(levels, {1: 5, 2: 5, 3: 5, 4: 5})
+
+    def test_first_published_price_of_a_month_stays(self):
+        row = {"id": "4667", "uf": "ES", "month": "2025-09", "price": "5"}
+        old = {**row, "month": "2025-08"}
+        copies = [("2025-12-30", [row, old]), ("2026-12-27", [{**row, "price": "7"}])]
+        self.assertEqual(
+            tool.shop_prices("Tomato", copies), {"3201": {tool.month_number("202509"): 5.0}}
+        )
 
     def test_prices_in_reais_follow_the_shop_and_the_market(self):
         """The Ceasa price rises from 2 to 3 and the shop price from 4 to 5."""
@@ -96,8 +112,8 @@ class ShopPrices(unittest.TestCase):
         sales = {("Tomato", "3201"): {"TOMATE": market}}
         shop = {"3201": {m: math.log(5 / 4) if n == 5 else 0.0 for n, m in enumerate(months)}}
         wholesale = {"3201": tool.wholesale_changes(sales[("Tomato", "3201")], Counter())}
-        copies = [("2025-12-30", [{"id": "4667", "uf": "ES", "month": "2025-09", "price": "5"}])]
-        rows, shares = tool.in_reais("Tomato", sales, shop, wholesale, copies)
+        prices = {"3201": {months[-1]: 5.0}}
+        rows, shares = tool.in_reais("Tomato", sales, shop, wholesale, prices)
         moved = [(xs[0], y) for _, month, xs, y in rows if month == months[5]]
         self.assertAlmostEqual(moved[0][0], 1)
         self.assertAlmostEqual(moved[0][1], 1)

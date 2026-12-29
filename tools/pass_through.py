@@ -19,7 +19,7 @@ import urllib.request
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 
 import conab_prices
 
@@ -153,8 +153,10 @@ def wholesale_changes(varieties, dropped):
             kilos[month] += weight
     changes = {}
     for month in kilos:
-        if min(kilos[month], kilos[month - 1]) < MIN_KG:
+        if kilos[month] < MIN_KG:
             dropped["months with little trade"] += 1
+            continue
+        if kilos[month - 1] < MIN_KG:
             continue
         total = weights = 0
         for months in varieties.values():
@@ -256,31 +258,39 @@ def interval(quarters, measure, draws):
     return found[int(0.025 * draws)], found[int(0.975 * draws)]
 
 
-def shop_levels(price, month, changes, first):
-    """Carry one price per kilo back in time with the monthly changes."""
-    levels = {month: price}
-    while month > first and month in changes:
-        price /= math.exp(changes[month])
+def shop_levels(prices, changes):
+    """Follow the price index, at the average level of the months with a price per kilo."""
+    last = max(prices)
+    index, month = {last: 1.0}, last
+    while month in changes:
+        index[month - 1] = index[month] / math.exp(changes[month])
         month -= 1
-        levels[month] = price
-    return levels
+    month = last + 1
+    while month in changes:
+        index[month] = index[month - 1] * math.exp(changes[month])
+        month += 1
+    level = mean(price / index[month] for month, price in prices.items() if month in index)
+    return {month: level * value for month, value in index.items()}
 
 
-def in_reais(product, sales, shop, wholesale, copies):
+def shop_prices(product, copies):
+    """Return {region: {month: reais per kilo}}. The first published price of a month stays."""
+    regions = {uf: region for region, uf in MARKETS.values()}
+    known = defaultdict(dict)
+    for _, prices in copies:
+        for row in prices:
+            if row["id"] == PRODUCTS[product][2] and row["uf"] in regions:
+                if row["month"] >= conab_prices.SERIES_BREAK:
+                    month = month_number(row["month"].replace("-", ""))
+                    known[regions[row["uf"]]].setdefault(month, float(row["price"]))
+    return known
+
+
+def in_reais(product, sales, shop, wholesale, prices):
     """Return the same rows as join, in reais per kilo, and the Ceasa share of the shop price."""
-    first, rows, shares = month_number(FIRST), [], []
-    for region, uf in MARKETS.values():
-        known = {}
-        for _, prices in copies:
-            for row in prices:
-                if row["id"] == PRODUCTS[product][2] and row["uf"] == uf:
-                    if row["month"] >= conab_prices.SERIES_BREAK:
-                        month = month_number(row["month"].replace("-", ""))
-                        known.setdefault(month, float(row["price"]))
-        if not known or region not in wholesale:
-            continue
-        start = min(known)
-        levels = shop_levels(known[start], start, shop[region], first)
+    rows, shares = [], []
+    for region in sorted(prices.keys() & wholesale.keys()):
+        levels = shop_levels(prices[region], shop[region])
         totals = defaultdict(lambda: [0, 0.0])
         for months in sales[(product, region)].values():
             for month, (weight, value) in months.items():
@@ -379,39 +389,47 @@ def report(folder, copies, draws=1000):
         direction.append([product, *numbers, f"{low:+.2f} to {high:+.2f}"])
 
         if PRODUCTS[product][2] and copies:
-            rows, shares = in_reais(product, sales, shop, wholesale, copies)
+            prices = shop_prices(product, copies)
+            rows, shares = in_reais(product, sales, shop, wholesale, prices)
             if not rows:
                 print(f"{product}: no price per kilo in the saved Conab copies", file=sys.stderr)
                 continue
             low, high = interval(add_up(rows), sum, draws)
+            alone = []
+            for month in set().union(*prices.values()):
+                one = {r: {month: known[month]} for r, known in prices.items() if month in known}
+                alone.append(total(in_reais(product, sales, shop, wholesale, one)[0]))
             numbers = [f"{len(shares)}", f"{median(shares):.0%}", f"{total(rows):.2f}"]
-            reais.append([product, *numbers, f"{low:.2f} to {high:.2f}"])
+            ranges = [f"{low:.2f} to {high:.2f}", f"{min(alone):.2f} to {max(alone):.2f}"]
+            reais.append([product, *numbers, *ranges])
     title = ["Ceasa price moves 1%", "Regions", "Rows", "Same month", "Next month", "Four months"]
     show([*title, "95% range"], percent)
     show(["Four months, %", "Rise", "Fall", "Fall minus rise", "95% range"], direction)
     if reais:
         title = ["Ceasa price moves R$1", "Regions", "Ceasa share of shop price", "Four months, R$"]
-        show([*title, "95% range"], reais)
+        show([*title, "95% range", "With shop prices of one month only"], reais)
     print("Left out:", ", ".join(f"{n} {name}" for name, n in sorted(dropped.items())) or "nothing")
 
 
-def check(folder):
+def check(folder, draws=1000):
     """Try to break the result."""
     table = []
     for product, _, _, wholesale, rows in prepare(folder, Counter()):
         ahead = add_up(with_future(rows, wholesale))
+        low, high = interval(ahead, lambda numbers: sum(numbers[:2]), draws)
         without = [total([r for r in rows if r[0] != name]) for name in {r[0] for r in rows}]
         local = local_part(rows)
         table.append(
             [
                 product,
                 f"{total(rows):.2f}",
-                f"{sum(fit(ahead, ahead)[:2]):+.2f}",
+                f"{sum(fit(ahead, ahead)[:2]):+.2f} ({low:+.2f} to {high:+.2f})",
                 f"{min(without):.2f} to {max(without):.2f}",
                 f"{total(local):.2f}" if local else "too few regions",
             ]
         )
-    title = ["Four months, %", "All", "Next two months, should be 0", "Leaving one region out"]
+    future = "Next two months, should be 0 (95% range)"
+    title = ["Four months, %", "All", future, "Leaving one region out"]
     show([*title, "Only what is particular to the city"], table)
 
 
