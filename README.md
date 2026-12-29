@@ -12,9 +12,17 @@ PriceCast is an open [Tokens4Humanity](https://tokens4humanity.com/) research pr
 
 In [the first community experiment](https://github.com/orgs/Tokens4Humanity/discussions/7#discussioncomment-20811347), [@veidt-bubastis](https://github.com/veidt-bubastis) tested whether public price data could give advance warning of a rise of at least 10% in rice, beef, soybean oil, sugar or coffee.
 
-The historical test caught **56 of 73** price jumps. It also raised **93 false alarms**. Several jumps happened during the same period, so the results tell us less than 73 independent events would.
+The historical test caught **56 of 74** price jumps (decimal scoring in [`tools/score_forecasts.py`](tools/score_forecasts.py) includes one exact 10% rise in sugar that floating-point rounding had missed). It also raised **93 false alarms**. Several jumps happened during the same period, so the results tell us less than 74 independent events would.
 
-The next test is already on record. The contributor flagged rice, beef and soybean oil for February 2027. Once the figures are available, we can check all five foods, including the two that received no warning.
+The next test is on record below, made on 2026-12-27 from public data through November 2026 (São Paulo average shelf prices from [DIEESE](https://www.dieese.org.br/cesta/), Paraná farm and wholesale prices from Deral, and World Bank commodity prices in reais). Once DIEESE publishes February 2027 prices in early March, we can fill in the last column and score [`forecasts/sao-paulo-2027-02.csv`](forecasts/sao-paulo-2027-02.csv) with [`tools/score_forecasts.py`](tools/score_forecasts.py).
+
+| Food | Unit | Nov 2026 (R$) | Feb 2027 forecast (R$) | Warning (10%+ rise) | Feb 2027 actual (R$) |
+| --- | --- | --- | --- | --- | --- |
+| Rice | kg | 5.14 | 5.40 | yes | Pending (March 2027) |
+| Beef | kg | 59.03 | 62.13 | yes | Pending (March 2027) |
+| Soybean oil | 900 ml bottle | 8.11 | 8.55 | yes | Pending (March 2027) |
+| Sugar | kg | 3.85 | 4.08 | no | Pending (March 2027) |
+| Coffee | kg | 56.26 | 55.87 | no | Pending (March 2027) |
 
 ## Try it in your city
 
