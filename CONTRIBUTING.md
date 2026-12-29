@@ -1,6 +1,6 @@
 # Contributing to PriceCast
 
-A good first task is to find a public monthly price series for one staple. Open an [issue](https://github.com/Tokens4Humanity/pricecast/issues) with the city, currency, product, unit, publication dates and source link. Leave out personal receipts and payment details.
+A good first task is to find a public monthly price series for one staple. Open an [issue](https://github.com/Tokens4Humanity/pricecast/issues) with the city, currency, product, unit, publication dates and source link. Leave out personal receipts and payment details. For Brazil, you can start from [monthly prices in the 27 state capitals](docs/conab-prices.md).
 
 For a forecast, include the original prices, cutoff date, target period, model version and commands needed to repeat it. Use only inputs released by the cutoff. Record any revisions separately. Compare against unchanged prices and the same month last year. Report errors, missed jumps and false alarms, including results that went against your hypothesis.
 
