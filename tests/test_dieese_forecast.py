@@ -211,7 +211,52 @@ class ScoreIntegration(unittest.TestCase):
         self.assertIn("| False alarms | 0 |", text)
 
 
+def past(target, forecast, today=10.0, actual=10.0, year_ago=8.0, prob=0.1):
+    return {
+        "target": target,
+        "forecast": forecast,
+        "today": today,
+        "actual": actual,
+        "year_ago": year_ago,
+        "prob": prob,
+        "jump": int(df.exact_jump(actual, today)),
+    }
+
+
+class BacktestSummary(unittest.TestCase):
+    def test_average_miss_of_forecast_and_guesses(self):
+        rows = [past("2026-01", 11.0), past("2026-02", 10.0, today=5.0, year_ago=None)]
+        self.assertEqual(df.summarize_backtest(rows, "Rice"), "| Rice | 2 | 5.00% | 25.00% | 20.00% |")
+
+    def test_warning_counts_include_missed_jumps(self):
+        rows = [
+            past("2026-01", 10.0, actual=11.0, prob=0.25),
+            past("2026-02", 10.0, prob=0.30),
+            past("2026-03", 10.0, actual=12.0, prob=0.24),
+        ]
+        self.assertEqual(df.summarize_warnings(rows, 0.25), (2, 1, 2))
+
+    def test_interval_is_exact_for_a_constant_gain_and_repeatable(self):
+        same = [past(f"2026-{m:02d}", 10.0, today=9.0) for m in range(1, 13)]
+        for bound in df.bootstrap_gain(same, draws=200):
+            self.assertAlmostEqual(bound, 10.0)
+        mixed = [past(f"2026-{m:02d}", 10.0 + m % 3, today=9.0) for m in range(1, 13)]
+        low, high = df.bootstrap_gain(mixed, draws=200)
+        self.assertLessEqual(low, high)
+        self.assertEqual((low, high), df.bootstrap_gain(mixed, draws=200))
+
+
 class CommittedForecasts(unittest.TestCase):
+    def test_sao_paulo_v2_csv_is_valid(self):
+        path = ROOT / "forecasts" / "sao-paulo-2027-02-v2.csv"
+        self.assertEqual([r["product"] for r in score.read_forecasts(str(path))], EXPECTED_PRODUCTS)
+        with open(path, encoding="utf-8", newline="") as handle:
+            for raw in csv.DictReader(handle):
+                prob = float(raw["prob_jump_10pct"])
+                self.assertEqual(raw["warning"], "yes" if prob >= df.WATCH_THRESHOLD else "no")
+                self.assertLessEqual(float(raw["q10"]), float(raw["q50"]))
+                self.assertLessEqual(float(raw["q50"]), float(raw["q90"]))
+
     def test_all_15_feb2027_capital_csvs_are_valid(self):
         folder = ROOT / "forecasts" / "brazil-2027-02"
         files = sorted(folder.glob("*.csv"))
