@@ -56,7 +56,7 @@ A value of 1.00 means that the whole change reached the shopper. Tomatoes and on
 
 We tested none of them, so read 1.33 as "at least most of it", not as shops cutting more than they save.
 
-The shop price per kilo is known only from September 2025 on, and from January 2026 for onions, carrots and apples. The table uses the average level of all those months. The last column shows the lowest and the highest result when a single month sets that level.
+The shop price per kilo is known only from September 2025 on, and from January 2026 for onions, carrots and apples. For potatoes in Rio Branco, Fortaleza and Recife it starts in May 2026, so the single months before that use the other 8 cities. The table uses the average level of all those months. The last column shows the lowest and the highest result when a single month sets that level.
 
 Do shops pass on rises faster than falls? The difference is clear for one product of 11, apples, and it goes the other way. Potatoes come close to it: 0.75 for rises and 0.43 for falls, with a range that barely includes zero. With 11 products, one such result can be chance.
 

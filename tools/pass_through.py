@@ -259,8 +259,13 @@ def interval(quarters, measure, draws):
 
 
 def shop_levels(prices, changes):
-    """Follow the price index, at the average level of the months with a price per kilo."""
-    last = max(prices)
+    """Follow the price index, at the average level of the months with a price per kilo.
+
+    Conab may be one month ahead of IBGE. A price without its index is left out.
+    """
+    if not prices.keys() & changes.keys():
+        return {}
+    last = max(prices.keys() & changes.keys())
     index, month = {last: 1.0}, last
     while month in changes:
         index[month - 1] = index[month] / math.exp(changes[month])
@@ -392,7 +397,7 @@ def report(folder, copies, draws=1000):
             prices = shop_prices(product, copies)
             rows, shares = in_reais(product, sales, shop, wholesale, prices)
             if not rows:
-                print(f"{product}: no price per kilo in the saved Conab copies", file=sys.stderr)
+                print(f"{product}: no month with a price per kilo and an index", file=sys.stderr)
                 continue
             low, high = interval(add_up(rows), sum, draws)
             alone = []

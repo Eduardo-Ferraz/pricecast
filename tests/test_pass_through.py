@@ -97,6 +97,10 @@ class ShopPrices(unittest.TestCase):
         levels = tool.shop_levels({2: 4.0, 3: 6.0}, {2: 0.0, 3: 0.0, 4: 0.0})
         self.assertEqual(levels, {1: 5, 2: 5, 3: 5, 4: 5})
 
+    def test_a_price_newer_than_the_index_is_left_out(self):
+        self.assertEqual(tool.shop_levels({3: 4.0, 4: 9.0}, {3: 0.0}), {2: 4, 3: 4})
+        self.assertEqual(tool.shop_levels({4: 9.0}, {3: 0.0}), {})
+
     def test_first_published_price_of_a_month_stays(self):
         row = {"id": "4667", "uf": "ES", "month": "2025-09", "price": "5"}
         old = {**row, "month": "2025-08"}
