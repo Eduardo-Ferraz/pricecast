@@ -1,0 +1,47 @@
+name: Tests in the fork
+on:
+  push:
+    branches: [ci/wholesale-pass-through]
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+  repeat:
+    name: Repeat the published tables from the public sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: python tools/conab_prices.py fetch "https://web.archive.org/web/20251230201950id_/https://portaldeinformacoes.conab.gov.br/downloads/arquivos/PrecosMensalMunicipio.txt"
+      - run: python tools/pass_through.py fetch
+      - name: Compare
+        run: |
+          python tools/pass_through.py report > report.txt
+          python tools/pass_through.py check > check.txt
+          { echo '```'; cat report.txt check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Conab's current file is not used here, so these two rows differ, as the page says.
+          missing=0
+          while IFS= read -r row; do
+            [ "$row" = "| Potato | 8 | 52% | 0.93 | 0.50 to 1.36 | 0.92 to 0.95 |" ] && continue
+            [ "$row" = "| Tomato | 11 | 52% | 1.31 | 1.01 to 1.48 | 1.30 to 1.32 |" ] && continue
+            grep -qF -- "$row" docs/pass-through.md || { echo "Not in the page: $row" | tee -a "$GITHUB_STEP_SUMMARY"; missing=1; }
+          done < <(grep '^| ' report.txt check.txt -h)
+          exit $missing
