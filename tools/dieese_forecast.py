@@ -187,11 +187,19 @@ def write_score_csv(path, rows):
 
 
 def summarize_backtest(rows, label):
-    """Return one Markdown row: average miss of the forecast and of two simple guesses."""
-    miss = lambda key: statistics.fmean(abs(r[key] / r["actual"] - 1) for r in rows) * 100
-    old = [r for r in rows if r["year_ago"]]
-    year = statistics.fmean(abs(r["year_ago"] / r["actual"] - 1) for r in old) * 100 if old else math.nan
-    return f"| {label} | {len(rows)} | {miss('forecast'):.2f}% | {miss('today'):.2f}% | {year:.2f}% |"
+    """Compare methods on the same observations, keeping the full sample visible."""
+    def format_row(sample, name, include_year):
+        def miss(key):
+            return statistics.fmean(abs(r[key] / r["actual"] - 1) for r in sample) * 100
+
+        year = f"{miss('year_ago'):.2f}%" if include_year else "n/a"
+        return f"| {name} | {len(sample)} | {miss('forecast'):.2f}% | {miss('today'):.2f}% | {year} |"
+
+    matched = [r for r in rows if r["year_ago"] is not None]
+    result = format_row(rows, label, len(matched) == len(rows))
+    if 0 < len(matched) < len(rows):
+        result += "\n" + format_row(matched, f"{label}, with last year's price", True)
+    return result
 
 
 def summarize_warnings(rows, threshold):

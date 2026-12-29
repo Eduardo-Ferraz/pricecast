@@ -226,7 +226,19 @@ def past(target, forecast, today=10.0, actual=10.0, year_ago=8.0, prob=0.1):
 class BacktestSummary(unittest.TestCase):
     def test_average_miss_of_forecast_and_guesses(self):
         rows = [past("2026-01", 11.0), past("2026-02", 10.0, today=5.0, year_ago=None)]
-        self.assertEqual(df.summarize_backtest(rows, "Rice"), "| Rice | 2 | 5.00% | 25.00% | 20.00% |")
+        self.assertEqual(
+            df.summarize_backtest(rows, "Rice"),
+            "| Rice | 2 | 5.00% | 25.00% | n/a |\n"
+            "| Rice, with last year's price | 1 | 10.00% | 0.00% | 20.00% |",
+        )
+
+    def test_fully_matched_prices_need_only_one_row(self):
+        rows = [past("2026-01", 11.0)]
+        self.assertEqual(df.summarize_backtest(rows, "Rice"), "| Rice | 1 | 10.00% | 0.00% | 20.00% |")
+
+    def test_no_prior_year_prices_leave_the_other_comparison_intact(self):
+        rows = [past("2026-01", 11.0, year_ago=None)]
+        self.assertEqual(df.summarize_backtest(rows, "Rice"), "| Rice | 1 | 10.00% | 0.00% | n/a |")
 
     def test_warning_counts_include_missed_jumps(self):
         rows = [
