@@ -95,7 +95,7 @@ Hydrous ethanol, a substitute, also fell more where gasoline tax was cut more (0
 
 ## What it says about groceries
 
-The grocery study proposed in another pull request (`docs/icms-pass-through.md`) found that about a third of a rise in the standard state tax rate reached packaged groceries in four months (0.33, range 0.05 to 0.61), and one of its placebos failed.
+The [grocery study](https://github.com/Tokens4Humanity/pricecast/pull/11) estimated a four-month effect of 0.33 (range 0.05 to 0.61). A failed placebo check means other factors could explain the change in grocery prices.
 
 - **State taxes can reach Brazilian prices nearly in full within weeks.** Slow or absent pass-through is not a general rule here. A third is low next to gasoline.
 - **It does not say that shops kept the other two thirds.** For gasoline we know the tax per litre. For groceries that study knew only the standard rate, and many foods pay less.
@@ -133,7 +133,7 @@ Gasoline is also a special case. The tax is collected once, at the refinery, as 
 ## What changed from the plan
 
 - Added after seeing the results: gasoline minus diesel, the price level held fixed for the cut, June 2023 without three states, later false dates, the comparison of speeds and the grocery yardstick. The command `extra` prints them, except the price level, which is in `check`.
-- The plan said states acted by 8 July. Piauí's law is dated 12 July.
+- We initially expected every state to adopt the tax cut by 8 July. We later found that the law in Piauí was dated 12 July.
 - The tax table gained a column with the 2022 rate after the cut, and Rondônia's rates were restated (17.5% and 26%). The doses did not change.
 
 ## The plan, written before looking at any result

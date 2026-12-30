@@ -5,7 +5,12 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ModuleNotFoundError as exc:
+    if exc.name != "numpy":
+        raise
+    raise unittest.SkipTest("The fuel study needs NumPy") from exc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import fuel_tax_pass_through as ft  # noqa: E402
