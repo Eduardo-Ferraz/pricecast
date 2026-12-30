@@ -1,0 +1,92 @@
+"""Offline tests for tools/basket_forecast.py. Every price here is invented."""
+
+import csv
+import math
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import basket_forecast as bf
+import dieese_forecast as df
+import score_forecasts as score
+
+
+class Quantities(unittest.TestCase):
+    def test_the_16_cities_match_the_v2_capitals_and_sao_paulo(self):
+        files = (ROOT / "forecasts" / "brazil-2027-02").glob("*.csv")
+        self.assertEqual(set(bf.CITIES), {p.stem for p in files} | {"sao-paulo"})
+
+    def test_every_food_has_a_quantity_and_one_group(self):
+        for region in bf.QUANTITIES.values():
+            self.assertEqual(len(region), len(bf.FOODS))
+        self.assertCountEqual([f for group, _ in bf.GROUPS for f in group], bf.FOODS)
+
+    def test_northeast_basket_has_no_potato(self):
+        self.assertNotIn("Batata", bf.quantities("natal"))
+        self.assertEqual(len(bf.quantities("natal")), 12)
+        self.assertEqual(len(bf.quantities("sao-paulo")), 13)
+        self.assertEqual(bf.quantities("curitiba")["Carne"], 6.6)
+
+    def test_unknown_city_is_refused(self):
+        with self.assertRaises(SystemExit):
+            bf.quantities("manaus")
+
+
+class SeasonalGuess(unittest.TestCase):
+    def test_repeats_the_usual_change_for_the_same_months(self):
+        prices = [110.0 if m % 12 == 3 else 100.0 for m in range(73)]
+        self.assertAlmostEqual(bf.seasonal_guess(prices, 60), 110.0)
+        self.assertAlmostEqual(bf.seasonal_guess(prices, 61), 100.0)
+
+    def test_ignores_prices_after_the_forecast_month(self):
+        prices = [100.0 + m % 7 for m in range(80)]
+        changed = prices[:62] + [999.0] * 18
+        self.assertEqual(bf.seasonal_guess(prices, 61), bf.seasonal_guess(changed, 61))
+
+    def test_needs_five_earlier_years(self):
+        self.assertIsNone(bf.seasonal_guess([100.0] * 60, 59))
+        self.assertIsNotNone(bf.seasonal_guess([100.0] * 61, 60))
+
+
+class Simulate(unittest.TestCase):
+    def test_errors_of_one_month_stay_together(self):
+        up, down = math.log(1.1), math.log(0.9)
+        opposite = [{"a": up, "b": down}, {"a": down, "b": up}]
+        for total in bf.simulate({"a": 10.0, "b": 5.0}, opposite, {"a": 1.0, "b": 2.0}):
+            self.assertAlmostEqual(total, 20.0)
+        together = bf.simulate({"a": 10.0, "b": 5.0}, [{"a": up, "b": up}], {"a": 1.0, "b": 2.0})
+        self.assertAlmostEqual(together[0], 22.0)
+
+
+class Report(unittest.TestCase):
+    def test_scores_all_guesses_on_the_same_months(self):
+        row = {"today": 90.0, "year_ago": 80.0, "seasonal": 95.0, "forecast": 98.0, "actual": 100.0}
+        row |= {"q10": 90.0, "q90": 105.0, "prob": 0.6}
+        rows = [{**row, "target": f"2026-{m:02d}"} for m in range(1, 13)]
+        rows += [{**row, "target": "2027-01", "seasonal": None}, {**row, "target": "2027-02", "actual": None}]
+        text = bf.backtest_report(rows)
+        self.assertIn("| All (2026-01 to 2026-12) | 12 | 2.00% | 10.00% | 5.00% | 20.00% |", text)
+        self.assertIn("80% range covered 100.0% of 12 baskets.", text)
+        self.assertIn("| P >= 50% | 12 | 12 | 12 |", text)
+
+
+class CommittedForecast(unittest.TestCase):
+    def test_file_can_be_scored_and_ranges_are_ordered(self):
+        path = ROOT / "forecasts" / "brazil-2027-02-basket.csv"
+        self.assertEqual(len(score.read_forecasts(str(path))), 16)
+        with open(path, encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        names = sorted(name for name, _ in bf.CITIES.values())
+        self.assertEqual(sorted(r["product"].removeprefix("Basic basket, ") for r in rows), names)
+        for r in rows:
+            self.assertEqual((r["made"], r["month"]), ("2026-12-29", "2027-02"))
+            self.assertLess(float(r["q10"]), float(r["price"]))
+            self.assertLess(float(r["price"]), float(r["q90"]))
+            self.assertTrue(0 <= float(r["prob_rise_5pct"]) <= 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
