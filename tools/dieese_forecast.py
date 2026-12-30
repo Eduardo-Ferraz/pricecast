@@ -12,6 +12,7 @@ See `docs/brazil-capitals-v2.md` for sources, methodology, results and limits.
 
 import argparse
 import csv
+from datetime import datetime, timezone
 from decimal import Decimal
 from html import unescape
 from http.cookiejar import CookieJar
@@ -32,7 +33,7 @@ DIEESE_URL = "https://www.dieese.org.br/cesta/"
 DERAL_URL = "https://www.agricultura.pr.gov.br/system/files/publico/Precos/"
 BCB_FX_URL = (
     "https://api.bcb.gov.br/dados/serie/bcdata.sgs.3698/dados"
-    "?formato=json&dataInicial=01/01/2004&dataFinal=30/11/2026"
+    "?formato=json&dataInicial=01/01/2004"
 )
 
 COLS = [
@@ -129,6 +130,8 @@ def parse_dieese_html(html_text):
     """Parse DIEESE city price HTML into a dict mapping 'YYYY-MM' -> {col: float|None}.
 
     Handles '-' entries used in regional baskets (for example, Batata in North/Northeast).
+    DIEESE lists a month before publishing it, with '-' in every column. Those months are
+    left out, so the last month returned always has a price.
     """
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_text))
     matches = re.findall(r"(\d\d)-(\d{4}) ((?:(?:[\d.,]+|-) ){14})", text)
@@ -140,7 +143,9 @@ def parse_dieese_html(html_text):
         vals = raw_vals.split()
         if len(vals) != len(COLS):
             continue
-        out[ym] = {col: parse_dieese_number(tok) for col, tok in zip(COLS, vals)}
+        prices = {col: parse_dieese_number(tok) for col, tok in zip(COLS, vals)}
+        if any(price is not None for price in prices.values()):
+            out[ym] = prices
     return dict(sorted(out.items()))
 
 
@@ -251,8 +256,16 @@ def list_dieese_capitals(only_pre2005=True):
     return sorted(cities, key=lambda item: item[1]), prods
 
 
-def fetch_city_html(city_id, prods, out_path, start="012005", end="112026"):
-    """Download a single city's DIEESE average monthly price table."""
+def dieese_month(text):
+    """Turn '2026-11' into '112026', the format of DIEESE's search form."""
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", text):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a month such as 2026-11")
+    return text[5:] + text[:4]
+
+
+def fetch_city_html(city_id, prods, out_path, start="012005", end=None):
+    """Download a single city's DIEESE average monthly price table, up to this month by default."""
+    end = end or f"{datetime.now(timezone.utc):%m%Y}"
     web = build_opener(HTTPCookieProcessor(CookieJar()))
     web.open(DIEESE_URL, timeout=30).read()
     query = [("farinha", "true"), ("cidades", city_id), ("tipoDado", "4")]
@@ -606,7 +619,7 @@ def backtest_report(rows):
     return "\n".join(out)
 
 
-def forecast_city_v2(city_html, data_dir, made_date="2026-12-29", out_csv=None, n_jobs=-1):
+def forecast_city_v2(city_html, data_dir, made_date, out_csv=None, n_jobs=-1):
     """Run frozen v2 end-to-end on one DIEESE HTML file and emit the next-3-months forecast."""
     ml = _require_ml()
     np, pd = ml["np"], ml["pd"]
@@ -663,11 +676,18 @@ def main(argv=None):
     p_fetch = sub.add_parser("fetch", help="Download DIEESE city table and upstream Deral/BCB files")
     p_fetch.add_argument("city", help="City name or slug (e.g. 'vitoria' or 'Porto Alegre')")
     p_fetch.add_argument("--data-dir", default="prices/dieese-v2", help="Local folder (gitignored)")
+    p_fetch.add_argument(
+        "--through", type=dieese_month, help="Last month of shelf prices (YYYY-MM). Default: the latest published"
+    )
 
     p_fc = sub.add_parser("forecast", help="Run frozen v2 forecast for one downloaded DIEESE HTML file")
     p_fc.add_argument("city_html", help="Downloaded DIEESE HTML file")
     p_fc.add_argument("--data-dir", default="prices/dieese-v2", help="Folder with Deral/BCB/World Bank files")
-    p_fc.add_argument("--made", default="2026-12-29", help="Date the forecast is recorded (YYYY-MM-DD)")
+    p_fc.add_argument(
+        "--made",
+        default=f"{datetime.now(timezone.utc):%Y-%m-%d}",
+        help="Date the forecast is recorded (YYYY-MM-DD). Default: today in UTC",
+    )
     p_fc.add_argument("--out", help="Optional output CSV readable by tools/score_forecasts.py")
 
     p_bt = sub.add_parser("backtest", help="Repeat past v2 forecasts for one city and compare simple guesses")
@@ -690,7 +710,7 @@ def main(argv=None):
             sys.exit(f"error: unknown DIEESE city {args.city!r}. Run 'capitals --all' to list options.")
         cid, name, _ = hit[0]
         data_dir = Path(args.data_dir)
-        out_html = fetch_city_html(cid, prods, data_dir / f"{slugify(name)}.html")
+        out_html = fetch_city_html(cid, prods, data_dir / f"{slugify(name)}.html", end=args.through)
         fetch_upstream(data_dir)
         print(f"Downloaded {name} -> {out_html} and upstream files in {data_dir}")
         return 0
@@ -709,7 +729,7 @@ def main(argv=None):
         rows = forecast_city_v2(args.city_html, args.data_dir, made_date=args.made, out_csv=args.out)
         for r in rows:
             print(
-                f"{r['product']:12s}  forecast=R$ {r['price']:>6s}  [q10={r['q10']}, q90={r['q90']}]  "
+                f"{r['month']}  {r['product']:12s}  forecast=R$ {r['price']:>6s}  [q10={r['q10']}, q90={r['q90']}]  "
                 f"P(>=10%)={float(r['prob_jump_10pct'])*100:4.1f}%  warning={r['warning']}"
             )
         return 0
