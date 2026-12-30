@@ -309,6 +309,14 @@ class BacktestSummary(unittest.TestCase):
         self.assertLessEqual(low, high)
         self.assertEqual((low, high), df.bootstrap_gain(mixed, draws=200))
 
+    def test_first_month_is_drawn_as_often_as_the_others(self):
+        # All of the gain is in January. Blocks that never wrap would draw it too rarely.
+        rows = [past("2026-01", 10.0, today=11.2)]
+        rows += [past(f"2026-{m:02d}", 10.0) for m in range(2, 13)]
+        low, high = df.bootstrap_gain(rows)
+        self.assertAlmostEqual(low, 0.0)
+        self.assertAlmostEqual(high, 2.0)
+
 
 class CommittedForecasts(unittest.TestCase):
     def test_sao_paulo_v2_csv_is_valid(self):

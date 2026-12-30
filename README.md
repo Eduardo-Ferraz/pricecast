@@ -33,6 +33,8 @@ The newer v2 model disagrees. It gives no warning for any of the five foods. [Co
 3. **Compare three guesses.** Score your forecast against today's price and the price in the same month last year. Report the error for each food and the whole basket.
 4. **Count misses and false alarms.** If you predict a jump, define the threshold in advance. Publish every outcome.
 
+The whole basket has a forecast too. [See what it should cost in 16 capitals in February 2027](docs/whole-basket.md).
+
 A second question comes from [@victorrennan1](https://github.com/orgs/Tokens4Humanity/discussions/7#discussioncomment-20823804). When less food goes to waste on its way to the store, how much of the saving reaches the shopper? A first measurement in 11 Brazilian cities looks at the last step: [does a cheaper tomato at the wholesale market reach the shopper?](docs/pass-through.md)
 
 Not every idea works. Before adding weather data to a forecast, see [what we tried and why we left it out](docs/experiments/weather/llm-thought-process.md).
