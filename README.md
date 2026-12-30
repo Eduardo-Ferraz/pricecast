@@ -28,6 +28,8 @@ The newer v2 model disagrees. It gives no warning for any of the five foods. [Co
 
 [How much of a state sales tax increase reaches grocery prices?](docs/icms-pass-through.md) A study of 16 areas failed a check designed to rule out other explanations. The team recorded a forecast for Campo Grande to test the idea in 2027.
 
+[How much of Brazil’s 2022 gasoline tax cut reached the pump?](docs/fuel-tax-pass-through.md) Across 27 states, larger cuts went with larger price drops. The size of the effect depends on how the study accounts for starting prices.
+
 ## Try it in your city
 
 1. **Choose a basket.** List five staples, their quantities, currency, location and public price sources. Keep the product sizes and units consistent.
