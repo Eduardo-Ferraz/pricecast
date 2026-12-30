@@ -1,6 +1,6 @@
 # When Brazil cut the tax on gasoline, how much reached the pump?
 
-**About all of it, in about a month.** In mid-2022 every Brazilian state cut its tax on gasoline in the same few weeks, some by R$0.60 a litre and some by R$1.25. Where the tax fell by one real more, the pump price fell by R$1.13 more. The 95% range is R$0.84 to R$1.42, so we cannot tell it from exactly one real. We can rule out that drivers got nothing, and a pass-through as low as a half looks unlikely.
+**About all of it, in about a month.** In mid-2022 every Brazilian state cut its tax on gasoline in the same few weeks, some by R$0.60 a litre and some by R$1.25. Where the tax fell by one real more, the pump price fell by R$1.13 more. The 95% range is R$0.84 to R$1.42, so we cannot tell it from exactly one real. We can rule out that drivers got nothing, and in the planned test a pass-through as low as a half looks unlikely. One later check weakens this: with the starting price held fixed, the number is R$0.68, with a range of R$0.07 to R$1.30.
 
 **We could not measure the rises well enough to compare.** In the main test, the rise of June 2023 passed on 0.71 (0.23 to 1.20), but that number leans on three states. The answer to "do cuts pass through as fully as rises?" is still open.
 
