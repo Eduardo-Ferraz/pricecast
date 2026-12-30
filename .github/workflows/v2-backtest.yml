@@ -1,0 +1,46 @@
+name: v2 backtest
+on:
+  push:
+    branches: ["ci/v2-backtest"]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: python .ci/fetch.py
+      - uses: actions/upload-artifact@v5
+        with: { name: dados, path: dados }
+  city:
+    needs: fetch
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        c: [aracaju, belem, belo-horizonte, brasilia, curitiba, florianopolis, fortaleza, goiania, joao-pessoa, natal, porto-alegre, recife, rio-de-janeiro, salvador, sao-paulo, vitoria]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: requirements-v2.txt }
+      - run: pip install -q -r requirements-v2.txt
+      - uses: actions/download-artifact@v6
+        with: { name: dados, path: dados }
+      - run: python .ci/run.py ${{ matrix.c }}
+        timeout-minutes: 120
+      - uses: actions/upload-artifact@v5
+        with: { name: "r-${{ matrix.c }}", path: "${{ matrix.c }}.csv" }
+  collect:
+    needs: city
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v6
+        with: { pattern: "r-*", path: out, merge-multiple: true }
+      - run: |
+          git checkout --orphan ci/v2-results; git rm -rqf --cached . ; mkdir -p /tmp/o; cp out/*.csv /tmp/o/; git clean -qfdx; cp /tmp/o/*.csv .; ls; git add *.csv
+          git -c user.name=ci -c user.email=71150100+Eduardo-Ferraz@users.noreply.github.com commit -qm "v2 backtest rows"; git push -f origin ci/v2-results
