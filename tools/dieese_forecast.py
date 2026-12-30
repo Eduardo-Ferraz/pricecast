@@ -209,7 +209,10 @@ def summarize_warnings(rows, threshold):
 
 
 def bootstrap_gain(rows, draws=5000, block=6, seed=0):
-    """90% interval for the gain over today's price, in points, resampling blocks of months."""
+    """90% interval for the gain over today's price, in points, resampling blocks of months.
+
+    Blocks wrap from the last month to the first, so every month is drawn equally often.
+    """
     months = {}
     for r in rows:
         gain = abs(r["today"] / r["actual"] - 1) - abs(r["forecast"] / r["actual"] - 1)
@@ -222,8 +225,8 @@ def bootstrap_gain(rows, draws=5000, block=6, seed=0):
     for _ in range(draws):
         sample = []
         while len(sample) < n:
-            start = rng.randrange(n - block + 1)
-            sample += series[start : start + block]
+            start = rng.randrange(n)
+            sample += (series + series)[start : start + block]
         means.append(statistics.fmean(g for month in sample[:n] for g in month))
     means.sort()
     return means[int(0.05 * draws)], means[int(0.95 * draws)]
@@ -306,7 +309,7 @@ def _require_ml():
     return locals()
 
 
-def _load_upstream_ml(data_dir, idx, ml):
+def _load_upstream_ml(data_dir, idx, ml, world_bank=WORLD_BANK, chain=CHAIN):
     np, pd = ml["np"], ml["pd"]
     data_dir = Path(data_dir)
     pink_files = sorted(data_dir.glob("worldbank-pink-sheet-*.xlsx"))
@@ -323,7 +326,7 @@ def _load_upstream_ml(data_dir, idx, ml):
     )
 
     com = {}
-    for food, prefix in WORLD_BANK.items():
+    for food, prefix in world_bank.items():
         hits = [k for k, n in names.items() if str(n).startswith(prefix)]
         assert len(hits) == 1, (prefix, hits)
         com[food] = (pd.Series(pd.to_numeric(body[hits[0]], errors="coerce").values, index=w_idx) * fx).reindex(idx)
@@ -362,7 +365,7 @@ def _load_upstream_ml(data_dir, idx, ml):
     hf = {k: pd.read_excel(data_dir / f"{f}.xls", sheet_name=None, header=None) for k, f in (("f", "sh95recebido"), ("w", "sh95atacado"))}
     rf = {k: next(iter(pd.read_excel(data_dir / f"{f}.xls", sheet_name=None, header=None).values())) for k, f in (("f", "pmrp"), ("w", "pmva"))}
     farm, whole = {}, {}
-    for food, (fs, fr, ws, wr) in CHAIN.items():
+    for food, (fs, fr, ws, wr) in chain.items():
         for dst, k, s, r in ((farm, "f", fs, fr), (whole, "w", ws, wr)):
             if s is None:
                 continue
