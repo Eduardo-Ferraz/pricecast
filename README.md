@@ -35,4 +35,6 @@ The newer v2 model disagrees. It gives no warning for any of the five foods. [Co
 
 A second question comes from [@victorrennan1](https://github.com/orgs/Tokens4Humanity/discussions/7#discussioncomment-20823804). When less food goes to waste on its way to the store, how much of the saving reaches the shopper? A first measurement in 11 Brazilian cities looks at the last step: [does a cheaper tomato at the wholesale market reach the shopper?](docs/pass-through.md)
 
+Not every idea works. Before adding weather data to a forecast, see [what we tried and why we left it out](docs/experiments/weather/llm-thought-process.md).
+
 [Read the contribution guide](CONTRIBUTING.md) · [Join the cost of living discussion](https://github.com/orgs/Tokens4Humanity/discussions/7) · [Contributors](CONTRIBUTORS.md) · [Apache 2.0 license](LICENSE)
