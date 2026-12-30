@@ -26,7 +26,7 @@ The next test is on record below, made on 2026-12-27 from public data through No
 
 The newer v2 model disagrees. It gives no warning for any of the five foods. [Compare both São Paulo forecasts and repeat the v2 test](docs/sao-paulo-v2.md).
 
-Taxes move prices too. [When a state raises its sales tax, how much reaches the shelf?](docs/icms-pass-through.md) About a third, says a comparison of 16 areas that failed one of its own checks. A dated forecast for Campo Grande will test it in 2027.
+[How much of a state sales tax increase reaches grocery prices?](docs/icms-pass-through.md) A study of 16 areas failed a check designed to rule out other explanations. The team recorded a forecast for Campo Grande to test the idea in 2027.
 
 ## Try it in your city
 

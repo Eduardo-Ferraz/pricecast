@@ -2,9 +2,9 @@
 
 From 2023 to 2025, 11 of the 16 areas in Brazil's consumer price index saw their state raise the standard rate of ICMS, the state sales tax. Five did not. That is close to an experiment: the same biscuit, in the same month, with and without a tax rise.
 
-**About a third shows up in the price of packaged groceries within four months, but the test failed one of its own checks.** The estimate is 0.33 of a full pass-through, with a 95% range from 0.05 to 0.61. We had written down that services, which do not pay this tax, should not move. They moved a little, the other way (-0.13, from -0.22 to -0.03). By the rule we set in advance, the number is a lead and not a finding.
+**The study failed a check we set in advance, so we cannot tell how much of the tax increase reached shoppers.** Our model estimated that packaged grocery prices rose by a third of the full increase over four months (0.33, with a 95% range of 0.05 to 0.61). But it also found a change in prices for services we expected to be unaffected (−0.13, with a range of −0.22 to −0.03). Other factors may have moved prices in both groups.
 
-So there is a second test, with the answer still unknown. Mato Grosso do Sul raises its rate from 17% to 19% on 11 March 2027. [The forecast is on record below](#the-forecast-on-record).
+So there is a second test, with the answer still unknown. [Article 41 of the state tax code](https://aacpdappls.net.ms.gov.br/appls/legislacao/secoge/govato.nsf/1b758e65922af3e904256b220050342a/037448c46af3acaf04256d410048094b) raises the standard rate in Mato Grosso do Sul from 17% to 19% on 11 March 2027. [The forecast is on record below](#the-forecast-on-record).
 
 ## Run it
 
@@ -108,7 +108,7 @@ If another of the 16 areas changes its rate in those months, leave it out with `
 | Goiás | Goiânia | 1 April 2024 | 17% | 19% |
 | Maranhão | São Luís | 23 February 2025 | 22% | 23% |
 
-Rio's rates include two points for the state poverty fund. São Paulo, Minas Gerais, Espírito Santo, Rio Grande do Sul and Mato Grosso do Sul did not change.
+Rio de Janeiro’s rates include two percentage points for the state poverty fund. Five states kept the same standard rate throughout the study period. The comparison group consists of São Paulo, Minas Gerais, Espírito Santo, Rio Grande do Sul and Mato Grosso do Sul.
 
 Sources: [Sovos](https://sovos.com/pt-br/blog/tributos/12-estados-aumentam-a-aliquota-do-icms-em-2023/) for 2023, the Minas Gerais industry federation ([FIEMG](https://www.fiemg.com.br/wp-content/uploads/2024/01/IE-08-Aumento-do-ICMS.pdf)) for 2024 and [Barbieri Advogados](https://barbieriadvogados.com/tabela-icms-2026) for 2025, for the states without a change, for Sergipe's 19% and for Mato Grosso do Sul in 2027. They cite the laws. We compared these lists with each other and did not read each law in its official gazette.
 
@@ -116,7 +116,7 @@ Prices: [IPCA, table 7060](https://sidra.ibge.gov.br/tabela/7060), by IBGE. They
 
 ## The plan, written before looking at any result
 
-The text below was [committed](https://github.com/Tokens4Humanity/pricecast/commits/main/docs/icms-pass-through.md) before the first estimate and has not been changed.
+The text below was [committed](https://github.com/Tokens4Humanity/pricecast/blob/02f3082aebf4b55cc4fe3a3e5dcf0764c2b5dc05/docs/icms-pass-through.md) before the first estimate and has not been changed.
 
 Written on 30 December 2026. The rate table was built first. The price file had been downloaded, and only its list of items, areas and months had been read.
 
