@@ -20,8 +20,10 @@ import dieese_forecast as v2
 
 H = v2.H
 FOODS = v2.COLS[1:]
-FIELDS = ["made", "month", "product", "price", "q10", "q90", "prob_rise_5pct"]
+FIELDS = ["made", "month", "product", "price", "warning", "q10", "q90", "prob_rise_5pct"]
 MIN_PAST = 24
+WARN_AT = 0.3  # chance of a 5% rise
+SOURCES = ["bcb-3698-usdbrl.json", "sh95recebido.xls", "sh95atacado.xls", "pmrp.xls", "pmva.xls"]
 
 # Official monthly quantities (Decree-Law 399 of 1938) in the units DIEESE prices:
 # kg, litres of milk, dozens of bananas and 900 ml bottles of oil. Order follows FOODS.
@@ -77,6 +79,19 @@ def check_made(made, last_month):
     """Refuse a forecast date from before the last month of prices was complete."""
     if date.fromisoformat(made).isoformat()[:7] <= last_month:
         raise SystemExit(f"error: --made {made} is too early for a forecast that uses prices of {last_month}")
+
+
+def check_latest_month(row, qty, where):
+    """Refuse a last month with a missing price, or whose foods do not add up to DIEESE's total."""
+    gaps = [f for f in [*qty, "Cesta"] if not row[f]]
+    if gaps:
+        raise SystemExit(f"error: {where} has no price for: {', '.join(gaps)}")
+    total = sum(q * row[f] for f, q in qty.items())
+    if abs(total - row["Cesta"]) > 0.10:
+        raise SystemExit(
+            f"error: the foods in {where} add up to R$ {total:.2f}, but DIEESE's total is R$ {row['Cesta']:.2f}. "
+            "Is the file named after the right city?"
+        )
 
 
 def simulate(foods, past_errors, qty):
@@ -161,11 +176,15 @@ def run_city(city_html, data_dir, city=None, n_jobs=-1):
     ml = v2._require_ml()
     np, pd = ml["np"], ml["pd"]
     qty = quantities(city or Path(city_html).stem)
+    for path in (Path(city_html), *(Path(data_dir) / name for name in SOURCES)):
+        if not path.is_file():
+            raise SystemExit(f"error: {path} not found. Run `python tools/dieese_forecast.py fetch` first.")
     parsed = v2.parse_dieese_html(Path(city_html).read_text(encoding="utf-8", errors="replace"))
     # DIEESE lists a month before publishing it, with '-' in every column.
     parsed = {m: row for m, row in parsed.items() if any(v is not None for v in row.values())}
     if not parsed:
         raise SystemExit(f"No DIEESE price rows found in {city_html}")
+    check_latest_month(parsed[max(parsed)], qty, f"{city_html} for {max(parsed)}")
     shelf = pd.DataFrame.from_dict(parsed, orient="index").astype(float)
     shelf.index = pd.PeriodIndex(shelf.index, freq="M")
     shelf = shelf.reindex(pd.period_range(shelf.index[0], shelf.index[-1], freq="M"))
@@ -181,7 +200,12 @@ def run_city(city_html, data_dir, city=None, n_jobs=-1):
             f"error: {city_html} ends in {idx[-1]}, but the prices behind these foods are incomplete "
             f"for that month: {', '.join(missing(len(idx) - 1))}. A source file may be out of date."
         )
-    todo = [i for i in range(len(idx)) if (idx[i] + H).year >= 2009 and not missing(i)]
+    # Outcomes known at month i, for the food with the fewest.
+    known = [inputs[f].notna().all(axis=1) & target[f].notna() for f in qty]
+    known = pd.concat(known, axis=1).cumsum().min(axis=1).shift(H, fill_value=0)
+    todo = [i for i in range(len(idx)) if (idx[i] + H).year >= 2009 and not missing(i) and known.iloc[i] >= MIN_PAST]
+    if not todo or todo[-1] != len(idx) - 1:
+        raise SystemExit(f"error: {city_html} has too little history for a forecast")
     forecasts = ml["joblib"].Parallel(n_jobs=n_jobs)(
         ml["joblib"].delayed(_forecast_month)(i, prices, inputs, target, ml) for i in todo
     )
@@ -258,6 +282,8 @@ def main(argv=None):
     parser.add_argument("--made", default=f"{datetime.now(timezone.utc):%Y-%m-%d}", help="Date of the forecast")
     parser.add_argument("--out", help="CSV for the forecasts, readable by tools/score_forecasts.py")
     args = parser.parse_args(argv)
+    if args.out and args.cmd == "backtest":
+        parser.error("--out only works with forecast")
     output = []
     for path in args.city_html:
         name = CITIES[Path(path).stem][0] if Path(path).stem in CITIES else path
@@ -267,12 +293,15 @@ def main(argv=None):
             continue
         r = rows[-1]
         check_made(args.made, r["made"])
+        if r["prob"] is None:
+            raise SystemExit(f"error: {path} has too little history for a range")
         output.append(
             {
                 "made": args.made,
                 "month": r["target"],
                 "product": f"Basic basket, {name}",
                 "price": f"{r['forecast']:.2f}",
+                "warning": "yes" if r["prob"] >= WARN_AT else "no",
                 "q10": f"{r['q10']:.2f}",
                 "q90": f"{r['q90']:.2f}",
                 "prob_rise_5pct": f"{r['prob']:.3f}",

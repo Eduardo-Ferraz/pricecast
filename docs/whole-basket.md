@@ -27,6 +27,8 @@
 | São Paulo | 1018.49 | 1007.18 | 964.60 to 1084.27 | 14% |
 | Vitória | 917.27 | 906.50 | 861.61 to 982.93 | 16% |
 
+No city reaches the 30% chance of a 5% rise that counts as a warning in the file.
+
 Most baskets are expected to cost slightly less. Cheaper tomatoes outweigh more expensive beef and bananas. Do not edit the file. DIEESE should publish February 2027 in early March.
 
 ## How it works
@@ -97,6 +99,11 @@ python tools/basket_forecast.py forecast prices/dieese-v2/natal.html
 
 Each city takes about 45 seconds on 8 cores. You can pass several files at once, and `--out` saves the forecasts. The file name must be the city name, as `fetch` saves it. The World Bank file is on its [commodity markets page](https://www.worldbank.org/en/research/commodity-markets). Run with Python 3.12, scikit-learn 1.10.0 and pandas 3.1.2. Other versions may move a value slightly.
 
-To [score the forecast](score-forecasts.md) in March, use product names such as `Basic basket, Natal` in your prices file, and add `--jump 5` to count rises of 5%.
+To [score the forecast](score-forecasts.md) in March, add `--jump 5` to count rises of 5%. Product names contain a comma, so quote them in your prices file:
+
+```csv
+product,month,published,price
+"Basic basket, Natal",2026-11,2026-12-05,718.11
+```
 
 Sources: DIEESE, Paraná's agriculture department (Deral), World Bank and Banco Central do Brasil. Their price files are not included. The quantities come from Decree-Law 399 of 1938, as DIEESE applies them.

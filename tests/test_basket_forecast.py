@@ -69,6 +69,24 @@ class ForecastDate(unittest.TestCase):
                 bf.check_made(early, "2026-11")
 
 
+class LatestMonth(unittest.TestCase):
+    def setUp(self):
+        self.qty = bf.quantities("natal")
+        self.row = dict.fromkeys(bf.FOODS, 10.0) | {"Cesta": 10.0 * sum(self.qty.values())}
+
+    def test_complete_month_is_accepted(self):
+        bf.check_latest_month({**self.row, "Batata": None}, self.qty, "natal")
+
+    def test_missing_price_or_total_is_refused(self):
+        for gap in ("Tomate", "Cesta"):
+            with self.subTest(gap=gap), self.assertRaisesRegex(SystemExit, gap):
+                bf.check_latest_month({**self.row, gap: None}, self.qty, "natal")
+
+    def test_table_of_another_region_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "right city"):
+            bf.check_latest_month(self.row, bf.quantities("sao-paulo"), "natal")
+
+
 class Report(unittest.TestCase):
     row = {"today": 90.0, "year_ago": 80.0, "seasonal": 95.0, "forecast": 98.0, "actual": 100.0}
     row |= {"q10": 90.0, "q90": 105.0, "prob": 0.6}
@@ -107,6 +125,7 @@ class CommittedForecast(unittest.TestCase):
             self.assertLess(float(r["q10"]), float(r["price"]))
             self.assertLess(float(r["price"]), float(r["q90"]))
             self.assertTrue(0 <= float(r["prob_rise_5pct"]) <= 1)
+            self.assertEqual(r["warning"], "yes" if float(r["prob_rise_5pct"]) >= bf.WARN_AT else "no")
 
 
 if __name__ == "__main__":
