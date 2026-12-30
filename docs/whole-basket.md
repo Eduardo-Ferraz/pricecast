@@ -80,6 +80,7 @@ These were tried on São Paulo, where the chosen method missed by 3.04% from Jan
 
 - **The 15 capitals were not entirely unseen.** v2 had already been tested on five of these foods in the same cities. The other foods and the total were new.
 - **The latest year is short.** The forecast lost to today's cost in 4 of its 12 months. For São Paulo alone, the gain in that year could be zero.
+- **Flour is not the same food everywhere.** DIEESE prices cassava flour in the North and Northeast (Aracaju, Belém, Fortaleza, João Pessoa, Natal, Recife and Salvador) and wheat flour elsewhere. This method uses wheat prices as the early signal in all cities. Paraná also publishes cassava prices, which could be tried next for those seven.
 - **The results are not independent.** Cities move together, and forecasts for consecutive months overlap. The ranges above resample blocks of six months to allow for this.
 - **Later revisions remain.** The sources are used as published in December 2026. A forecast made at the time may have seen different numbers.
 - **Only February 2027 is a real test.** Everything else replays the past.

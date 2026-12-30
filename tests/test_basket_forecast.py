@@ -61,10 +61,31 @@ class Simulate(unittest.TestCase):
         self.assertAlmostEqual(together[0], 22.0)
 
 
+class ForecastDate(unittest.TestCase):
+    def test_date_must_follow_the_last_month_of_prices(self):
+        bf.check_made("2026-12-01", "2026-11")
+        for early in ("2026-11-30", "2020-01-01"):
+            with self.subTest(early=early), self.assertRaises(SystemExit):
+                bf.check_made(early, "2026-11")
+
+
 class Report(unittest.TestCase):
+    row = {"today": 90.0, "year_ago": 80.0, "seasonal": 95.0, "forecast": 98.0, "actual": 100.0}
+    row |= {"q10": 90.0, "q90": 105.0, "prob": 0.6}
+
+    def test_latest_year_is_12_calendar_months_even_with_a_gap(self):
+        months = [f"{y}-{m:02d}" for y in (2024, 2025) for m in range(1, 13)]
+        rows = [{**self.row, "target": m} for m in months if m != "2025-06"]
+        self.assertIn("| Latest year (2025-01 to 2025-12) | 11 |", bf.backtest_report(rows))
+        self.assertIn("| Latest year (2024-06 to 2025-05) | 12 |", bf.backtest_report(rows[:17]))
+
+    def test_short_histories_do_not_crash(self):
+        self.assertEqual(bf.backtest_report([]), "No past forecasts to score.")
+        text = bf.backtest_report([{**self.row, "target": "2016-12"}])
+        self.assertIn("Too few past forecasts to score the range", text)
+
     def test_scores_all_guesses_on_the_same_months(self):
-        row = {"today": 90.0, "year_ago": 80.0, "seasonal": 95.0, "forecast": 98.0, "actual": 100.0}
-        row |= {"q10": 90.0, "q90": 105.0, "prob": 0.6}
+        row = self.row
         rows = [{**row, "target": f"2026-{m:02d}"} for m in range(1, 13)]
         rows += [{**row, "target": "2027-01", "seasonal": None}, {**row, "target": "2027-02", "actual": None}]
         text = bf.backtest_report(rows)

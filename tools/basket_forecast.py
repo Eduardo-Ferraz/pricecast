@@ -10,7 +10,7 @@ See docs/whole-basket.md.
 
 import argparse
 import csv
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import math
 from pathlib import Path
 import statistics
@@ -71,6 +71,12 @@ def seasonal_guess(prices, i):
     if len(changes) < 5 or not prices[i]:
         return None
     return prices[i] * math.exp(statistics.fmean(changes))
+
+
+def check_made(made, last_month):
+    """Refuse a forecast date from before the last month of prices was complete."""
+    if date.fromisoformat(made).isoformat()[:7] <= last_month:
+        raise SystemExit(f"error: --made {made} is too early for a forecast that uses prices of {last_month}")
 
 
 def simulate(foods, past_errors, qty):
@@ -167,7 +173,15 @@ def run_city(city_html, data_dir, city=None, n_jobs=-1):
     inputs, target = _features(shelf, qty, data_dir, ml)
     prices = shelf.ffill(limit=2)
 
-    todo = [i for i in range(len(idx)) if (idx[i] + H).year >= 2009]
+    def missing(i):
+        return [f for f in qty if inputs[f].iloc[i].isna().any()]
+
+    if missing(len(idx) - 1):
+        raise SystemExit(
+            f"error: {city_html} ends in {idx[-1]}, but the prices behind these foods are incomplete "
+            f"for that month: {', '.join(missing(len(idx) - 1))}. A source file may be out of date."
+        )
+    todo = [i for i in range(len(idx)) if (idx[i] + H).year >= 2009 and not missing(i)]
     forecasts = ml["joblib"].Parallel(n_jobs=n_jobs)(
         ml["joblib"].delayed(_forecast_month)(i, prices, inputs, target, ml) for i in todo
     )
@@ -204,7 +218,11 @@ def run_city(city_html, data_dir, city=None, n_jobs=-1):
 def backtest_report(rows, first="2015-01", first_range="2017-01"):
     """Compare past forecasts with three simple guesses on the same months, as Markdown."""
     rows = [r for r in rows if r["target"] >= first and r["actual"] and r["today"] and r["seasonal"] and r["year_ago"]]
-    recent = rows[-12:]
+    if not rows:
+        return "No past forecasts to score."
+    year, month = map(int, rows[-1]["target"].split("-"))
+    start = f"{year - 1}-{month + 1:02d}" if month < 12 else f"{year}-01"
+    recent = [r for r in rows if r["target"] >= start]
     out = [
         "| Average miss | Months | This forecast | Today's basket | Usual seasonal change | Same month last year |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -220,6 +238,8 @@ def backtest_report(rows, first="2015-01", first_range="2017-01"):
         low, high = v2.bootstrap_gain(part)
         out.append(f"{label}: gain over today's basket, 90% interval {low:+.2f} to {high:+.2f} points.")
     scored = [r for r in rows if r["prob"] is not None and r["target"] >= first_range]
+    if not scored:
+        return "\n".join([*out, "Too few past forecasts to score the range and the warnings."])
     inside = statistics.fmean(r["q10"] <= r["actual"] <= r["q90"] for r in scored) * 100
     out.append(f"80% range covered {inside:.1f}% of {len(scored)} baskets.")
     rises = [v2.exact_jump(r["actual"], r["today"], "5") for r in scored]
@@ -246,6 +266,7 @@ def main(argv=None):
             print(f"## {name}\n\n{backtest_report(rows)}\n")
             continue
         r = rows[-1]
+        check_made(args.made, r["made"])
         output.append(
             {
                 "made": args.made,
