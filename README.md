@@ -35,4 +35,6 @@ The newer v2 model disagrees. It gives no warning for any of the five foods. [Co
 
 A second question comes from [@victorrennan1](https://github.com/orgs/Tokens4Humanity/discussions/7#discussioncomment-20823804). When less food goes to waste on its way to the store, how much of the saving reaches the shopper? A first measurement in 11 Brazilian cities looks at the last step: [does a cheaper tomato at the wholesale market reach the shopper?](docs/pass-through.md)
 
+A third looks at taxes. [When a state raises its sales tax, how much reaches the shelf?](docs/icms-pass-through.md) About a third, says a comparison of 16 areas that failed one of its own checks. A dated forecast for Campo Grande will test it in 2027.
+
 [Read the contribution guide](CONTRIBUTING.md) · [Join the cost of living discussion](https://github.com/orgs/Tokens4Humanity/discussions/7) · [Contributors](CONTRIBUTORS.md) · [Apache 2.0 license](LICENSE)
