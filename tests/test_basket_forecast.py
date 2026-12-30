@@ -1,6 +1,8 @@
 """Offline tests for tools/basket_forecast.py. Every price here is invented."""
 
+import contextlib
 import csv
+import io
 import math
 import sys
 import unittest
@@ -67,6 +69,11 @@ class ForecastDate(unittest.TestCase):
         for early in ("2026-11-30", "2020-01-01"):
             with self.subTest(early=early), self.assertRaises(SystemExit):
                 bf.check_made(early, "2026-11")
+
+    def test_impossible_date_is_refused_before_any_work(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            bf.main(["forecast", "natal.html", "--made", "2026-02-30"])
+        self.assertIn("--made", err.getvalue())
 
 
 class LatestMonth(unittest.TestCase):

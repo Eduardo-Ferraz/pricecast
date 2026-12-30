@@ -77,7 +77,7 @@ def seasonal_guess(prices, i):
 
 def check_made(made, last_month):
     """Refuse a forecast date from before the last month of prices was complete."""
-    if date.fromisoformat(made).isoformat()[:7] <= last_month:
+    if str(made)[:7] <= last_month:
         raise SystemExit(f"error: --made {made} is too early for a forecast that uses prices of {last_month}")
 
 
@@ -279,7 +279,8 @@ def main(argv=None):
     parser.add_argument("cmd", choices=["forecast", "backtest"])
     parser.add_argument("city_html", nargs="+", help="Files saved by `dieese_forecast.py fetch`, named after the city")
     parser.add_argument("--data-dir", default="prices/dieese-v2", help="Folder with Deral/BCB/World Bank files")
-    parser.add_argument("--made", default=f"{datetime.now(timezone.utc):%Y-%m-%d}", help="Date of the forecast")
+    today = datetime.now(timezone.utc).date()
+    parser.add_argument("--made", type=date.fromisoformat, default=today, help="Date of the forecast, YYYY-MM-DD")
     parser.add_argument("--out", help="CSV for the forecasts, readable by tools/score_forecasts.py")
     args = parser.parse_args(argv)
     if args.out and args.cmd == "backtest":
