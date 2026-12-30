@@ -61,6 +61,8 @@ GROUPS = {
         "7201256 8101 8104"
     ),
 }
+# Counts in the published study. A partial fetch must not redefine the sample.
+ITEM_COUNTS = {"Packaged groceries": 56, "Basic foods": 103, "Services without ICMS": 41}
 # The next rise: state, first month, old and new rate. It starts on 11 March 2027.
 NEXT = ("MS", "202703", 17, 19)
 LEADS, LAGS = 3, 4  # Three months before the tax starts, then that month and the next three.
@@ -146,6 +148,22 @@ def load(folder, months=MONTHS):
                             table[place, row, names.index(area)] = (
                                 math.log(1 + number / 100) if place == 0 else number
                             )
+    # The future score uses only price changes for packaged groceries.
+    scoring = months != MONTHS
+    for group, expected in ITEM_COUNTS.items():
+        if scoring and group != "Packaged groceries":
+            continue
+        items = groups[group]
+        if len(items) != expected:
+            raise ValueError(
+                f"{group} has {len(items)} items, expected {expected}. "
+                "Run fetch again and check for changes to the IBGE item list."
+            )
+        # Individual cities may lack a price. A whole missing item-month is different.
+        for code, table in items.items():
+            required = table[:1] if scoring else table
+            if not np.isfinite(required).any(axis=2).all():
+                raise ValueError(f"Incomplete monthly data for {code}. Check the date range and rerun fetch.")
     return groups
 
 

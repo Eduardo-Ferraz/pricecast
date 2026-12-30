@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 try:
     import numpy as np
@@ -69,6 +70,18 @@ class IcmsPassThrough(unittest.TestCase):
         self.assertEqual(found.shape, (len(icms.AREAS), 1))
         self.assertGreater(spread[0], 0)
 
+    def test_partial_download_cannot_generate_a_forecast(self):
+        result = {"classificacoes": [{"categoria": {"1": "1112003.Biscoito"}}], "series": []}
+        data = json.dumps([{"id": "63", "resultados": [result]}]).encode()
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "ipca-0.json.gz").write_bytes(gzip.compress(data))
+            with self.assertRaisesRegex(ValueError, "expected 56"):
+                icms.forecast(folder, "2026-12-30")
+            with patch.object(icms, "ITEM_COUNTS", {"Packaged groceries": 1}):
+                with self.assertRaisesRegex(ValueError, "Incomplete monthly data"):
+                    icms.load(folder)
+
     def test_score(self):
         """Campo Grande rises 1% more than the others in one of four months."""
         months = ["202703", "202704", "202705", "202706"]
@@ -89,7 +102,9 @@ class IcmsPassThrough(unittest.TestCase):
                 writer = csv.writer(output)
                 writer.writerow("state,first_month,months,expected,low,high,full,usual_lead".split(","))
                 writer.writerow(["MS", "202703", 4, 0.8, -1, 2, 2.44, 0.1])
-            with redirect_stdout(io.StringIO()) as text:
+            with self.assertRaisesRegex(ValueError, "expected 56"):
+                icms.score(folder, plan)
+            with patch.object(icms, "ITEM_COUNTS", {"Packaged groceries": 1}), redirect_stdout(io.StringIO()) as text:
                 actual = icms.score(folder, plan)
             self.assertAlmostEqual(actual, 100 * math.log(1.01) - 0.1, places=3)
             self.assertIn("range: yes", text.getvalue())
